@@ -1,0 +1,45 @@
+:root {
+  --black: #0c0c0c;
+  --warm-white: #f8f6f2;
+  --teal: #4bc4c8;
+  --violet: #8b88d4;
+  --text: #373630;
+  --muted: #85827b;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--warm-white);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgb(75 196 200 / 55%);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgb(75 196 200 / 35%);
+  color: var(--black);
+}

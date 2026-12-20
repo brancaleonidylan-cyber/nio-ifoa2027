@@ -1,14 +1,23 @@
-"""NIO — punto di ingresso del backend.
-
-FastAPI crea le API: riceve le richieste dal frontend, le controlla
-e risponde in JSON. Per ora ci sono solo due rotte di verifica:
-la home e /health, che serve a dire "il backend è acceso".
-Le rotte vere (clienti, preventivi, fatture) arrivano nelle fasi dopo.
-"""
+"""NIO backend entry point with health, client, and quote APIs."""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import clients, quotes, invoices
+from app.database import check_database_connection
 
 app = FastAPI(title="NIO API", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+app.include_router(clients.router)
+app.include_router(quotes.router)
+app.include_router(invoices.router)
 
 
 @app.get("/")
@@ -24,3 +33,9 @@ def home():
 def health():
     # Rotta di controllo: se risponde ok, ambiente e server funzionano.
     return {"status": "ok", "servizio": "nio-backend", "versione": "0.1.0"}
+
+
+@app.get("/health/db")
+def database_health():
+    check_database_connection()
+    return {"status": "ok", "servizio": "mysql", "database": "nio"}

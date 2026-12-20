@@ -153,5 +153,37 @@ tutto a caso: l'errore dice quasi sempre esattamente cosa manca.
 
 ## Prossima fase
 
-Fase 3: schema ER → tabelle MySQL. Prima però il backend deve rispondere
-su `/health`: è il segnale che l'ambiente è a posto.
+### Fase 3 — Database MySQL
+
+La Fase 3 crea le tabelle principali del gestionale. Sul PC non risultano
+disponibili i comandi MySQL: serve installare e avviare **MySQL Server 8.0 o
+superiore**. MySQL Workbench è l'interfaccia per gestire il server, ma non lo
+sostituisce.
+
+1. Apri MySQL Workbench e collegati al server locale.
+2. Apri `db/migrations/001_core.sql` dal menu **File → Open SQL Script**.
+3. Esegui lo script con il pulsante a forma di fulmine.
+4. In una nuova scheda SQL esegui `USE nio;` e poi `SHOW TABLES;`.
+   Devono comparire sette tabelle: `tenants`, `clients`, `quotes`, `projects`,
+   `tasks`, `invoices` e `payments`.
+5. In Workbench, crea l'utente applicativo `nio_user` con una password scelta
+   da te e i privilegi `SELECT`, `INSERT`, `UPDATE` e `DELETE` sul solo schema
+   `nio`. Non usare l'account amministratore nell'app.
+6. Copia `.env.example` in `.env` dalla cartella principale e sostituisci
+   `CHANGE_ME` nella `DATABASE_URL` con la password scelta. Non condividere
+   `.env` e non aggiungerlo a Git.
+7. Nel terminale, dalla cartella principale, installa le dipendenze del backend
+   e avvia il server:
+
+   ```powershell
+   Set-Location backend
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload
+   ```
+8. Apri `http://127.0.0.1:8000/health/db`. Se tutto è collegato, ricevi
+   `{"status":"ok","servizio":"mysql","database":"nio"}`.
+
+Il diagramma, le regole e i passaggi completi sono in
+[`docs/FASE-3-er-tabelle.md`](docs/FASE-3-er-tabelle.md). La connessione tra
+FastAPI e MySQL usa SQLAlchemy e PyMySQL.

@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import clients, quotes, invoices
+from app.api import bi, clients, invoices, quotes
 from app.database import check_database_connection
 
 app = FastAPI(title="NIO API", version="0.1.0")
@@ -18,6 +18,7 @@ app.add_middleware(
 app.include_router(clients.router)
 app.include_router(quotes.router)
 app.include_router(invoices.router)
+app.include_router(bi.router)
 
 
 @app.get("/")

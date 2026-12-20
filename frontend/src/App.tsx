@@ -49,6 +49,40 @@ interface Invoice {
   created_at: string
 }
 
+interface BiInvoiceStatus {
+  status: InvoiceStatus
+  count: number
+  total_cents: number
+}
+
+interface BiClientRevenue {
+  client_id: number
+  client_name: string
+  total_cents: number
+  invoice_count: number
+}
+
+interface BiMonthlyRevenue {
+  year: number
+  month: number
+  month_name: string
+  total_cents: number
+  invoice_count: number
+}
+
+interface BiKpis {
+  total_revenue_cents: number | null
+  invoice_count: number
+  average_ticket_cents: number | null
+  total_quotes_cents: number | null
+  quote_count: number
+  conversion_rate_percent: number | null
+  conversion_rate_note: string
+  invoices_by_status: BiInvoiceStatus[]
+  top_clients: BiClientRevenue[]
+  revenue_by_month: BiMonthlyRevenue[]
+}
+
 const navigation: { id: View; label: string; glyph: string }[] = [
   { id: 'dashboard', label: 'Dashboard', glyph: '01' },
   { id: 'clients', label: 'Clienti', glyph: '02' },
@@ -65,6 +99,7 @@ const demoMetrics = [
 
 const euroFormatter = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' })
 const dateFormatter = new Intl.DateTimeFormat('it-IT', { dateStyle: 'medium' })
+const numberFormatter = new Intl.NumberFormat('it-IT')
 
 function isClient(value: unknown): value is Client {
   if (typeof value !== 'object' || value === null) return false
@@ -159,6 +194,93 @@ function isInvoice(value: unknown): value is Invoice {
   )
 }
 
+function isBiInvoiceStatus(value: unknown): value is BiInvoiceStatus {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'status' in value &&
+    isInvoiceStatus(value.status) &&
+    'count' in value &&
+    typeof value.count === 'number' &&
+    'total_cents' in value &&
+    typeof value.total_cents === 'number'
+  )
+}
+
+function isBiClientRevenue(value: unknown): value is BiClientRevenue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'client_id' in value &&
+    typeof value.client_id === 'number' &&
+    'client_name' in value &&
+    typeof value.client_name === 'string' &&
+    'total_cents' in value &&
+    typeof value.total_cents === 'number' &&
+    'invoice_count' in value &&
+    typeof value.invoice_count === 'number'
+  )
+}
+
+function isBiMonthlyRevenue(value: unknown): value is BiMonthlyRevenue {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'year' in value &&
+    typeof value.year === 'number' &&
+    'month' in value &&
+    typeof value.month === 'number' &&
+    'month_name' in value &&
+    typeof value.month_name === 'string' &&
+    'total_cents' in value &&
+    typeof value.total_cents === 'number' &&
+    'invoice_count' in value &&
+    typeof value.invoice_count === 'number'
+  )
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value))
+}
+
+function isBiKpis(value: unknown): value is BiKpis {
+  if (typeof value !== 'object' || value === null) return false
+
+  return (
+    'total_revenue_cents' in value &&
+    isNullableNumber(value.total_revenue_cents) &&
+    'invoice_count' in value &&
+    typeof value.invoice_count === 'number' &&
+    'average_ticket_cents' in value &&
+    isNullableNumber(value.average_ticket_cents) &&
+    'total_quotes_cents' in value &&
+    isNullableNumber(value.total_quotes_cents) &&
+    'quote_count' in value &&
+    typeof value.quote_count === 'number' &&
+    'conversion_rate_percent' in value &&
+    isNullableNumber(value.conversion_rate_percent) &&
+    'conversion_rate_note' in value &&
+    typeof value.conversion_rate_note === 'string' &&
+    'invoices_by_status' in value &&
+    Array.isArray(value.invoices_by_status) &&
+    value.invoices_by_status.every(isBiInvoiceStatus) &&
+    'top_clients' in value &&
+    Array.isArray(value.top_clients) &&
+    value.top_clients.every(isBiClientRevenue) &&
+    'revenue_by_month' in value &&
+    Array.isArray(value.revenue_by_month) &&
+    value.revenue_by_month.every(isBiMonthlyRevenue)
+  )
+}
+
+function formatBiCurrency(cents: number | null): string {
+  return cents === null ? 'Dati insufficienti' : euroFormatter.format(cents / 100)
+}
+
+function formatBiRate(rate: number | null): string {
+  return rate === null ? 'Dati insufficienti' : `${numberFormatter.format(rate)}%`
+}
+
 const invoiceStatusQuoteStyle: Record<InvoiceStatus, QuoteStatus> = {
   bozza: 'bozza',
   emessa: 'inviato',
@@ -200,6 +322,7 @@ function App() {
   const [clients, setClients] = useState<Client[]>([])
   const [quotes, setQuotes] = useState<Quote[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [biKpis, setBiKpis] = useState<BiKpis | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -207,6 +330,7 @@ function App() {
   const [isQuoteSubmitting, setIsQuoteSubmitting] = useState(false)
   const [isInvoicesLoading, setIsInvoicesLoading] = useState(true)
   const [isInvoiceSubmitting, setIsInvoiceSubmitting] = useState(false)
+  const [isBiLoading, setIsBiLoading] = useState(true)
   const [listError, setListError] = useState('')
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
@@ -214,6 +338,7 @@ function App() {
   const [quoteFormError, setQuoteFormError] = useState('')
   const [quoteSuccessMessage, setQuoteSuccessMessage] = useState('')
   const [invoicesError, setInvoicesError] = useState('')
+  const [biError, setBiError] = useState('')
   const [invoiceFormError, setInvoiceFormError] = useState('')
   const [invoiceSuccessMessage, setInvoiceSuccessMessage] = useState('')
   const [name, setName] = useState('')
@@ -300,13 +425,36 @@ function App() {
     }
   }, [])
 
+  const loadBiKpis = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bi/kpis`)
+      if (!response.ok) {
+        throw new Error(await responseError(response, 'Caricamento KPI BI non riuscito'))
+      }
+
+      const data: unknown = await response.json()
+      if (!isBiKpis(data)) {
+        throw new Error('La risposta del backend non contiene KPI BI validi.')
+      }
+
+      setBiKpis(data)
+      setBiError('')
+    } catch (error) {
+      setBiKpis(null)
+      setBiError(readableError(error, 'Errore durante il caricamento dei KPI BI.'))
+    } finally {
+      setIsBiLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     // This initial fetch synchronizes the view with the backend.
     // eslint-disable-next-line react/set-state-in-effect
     void loadClients()
     void loadQuotes()
     void loadInvoices()
-  }, [loadClients, loadQuotes, loadInvoices])
+    void loadBiKpis()
+  }, [loadClients, loadQuotes, loadInvoices, loadBiKpis])
 
   const handleCreateClient = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -1292,7 +1440,186 @@ function App() {
           </section>
         )}
 
-        {activeView !== 'dashboard' && activeView !== 'clients' && activeView !== 'quotes' && activeView !== 'invoices' && (
+        {activeView === 'bi' && (
+          <section className="page-content bi-page">
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">ANALYTICS · DATI OPERATIVI</p>
+                <h1>Business intelligence<span className="heading-period">.</span></h1>
+                <p className="page-subtitle">Indicatori calcolati sui dati consolidati di fatture e preventivi.</p>
+              </div>
+              <button
+                className="button button-dark"
+                disabled={isBiLoading}
+                onClick={() => {
+                  setIsBiLoading(true)
+                  void loadBiKpis()
+                }}
+                type="button"
+              >
+                {isBiLoading ? 'Aggiornamento…' : 'Aggiorna dati'} <span aria-hidden="true">↻</span>
+              </button>
+            </div>
+
+            <div className="bi-source-note">
+              <span className="bi-live-dot" aria-hidden="true" />
+              Dati reali da MySQL · star schema ETL
+            </div>
+
+            {biError ? <p className="message message-error" role="alert">{biError}</p> : null}
+            {isBiLoading && !biKpis ? (
+              <section className="panel bi-empty-panel"><p>Caricamento KPI dal backend…</p></section>
+            ) : biKpis ? (
+              <>
+                <div className="metrics-grid bi-metrics-grid">
+                  <article className="metric-card metric-teal">
+                    <div className="metric-topline">
+                      <span className="metric-label">Totale fatturato</span>
+                      <span className="metric-icon metric-icon-teal" aria-hidden="true">€</span>
+                    </div>
+                    <div className="metric-value">{formatBiCurrency(biKpis.total_revenue_cents)}</div>
+                    <div className="metric-bottomline">Valore complessivo fatture ETL</div>
+                  </article>
+                  <article className="metric-card metric-violet">
+                    <div className="metric-topline">
+                      <span className="metric-label">Numero fatture</span>
+                      <span className="metric-icon metric-icon-violet" aria-hidden="true">▤</span>
+                    </div>
+                    <div className="metric-value">{numberFormatter.format(biKpis.invoice_count)}</div>
+                    <div className="metric-bottomline">Righe in fact_invoices</div>
+                  </article>
+                  <article className="metric-card metric-ink">
+                    <div className="metric-topline">
+                      <span className="metric-label">Ticket medio</span>
+                      <span className="metric-icon metric-icon-ink" aria-hidden="true">↗</span>
+                    </div>
+                    <div className="metric-value">{formatBiCurrency(biKpis.average_ticket_cents)}</div>
+                    <div className="metric-bottomline">Media arrotondata al centesimo</div>
+                  </article>
+                  <article className="metric-card metric-clients">
+                    <div className="metric-topline">
+                      <span className="metric-label">Totale preventivi</span>
+                      <span className="metric-icon metric-icon-clients" aria-hidden="true">◷</span>
+                    </div>
+                    <div className="metric-value">{formatBiCurrency(biKpis.total_quotes_cents)}</div>
+                    <div className="metric-bottomline">
+                      {numberFormatter.format(biKpis.quote_count)} preventivi nel data mart
+                    </div>
+                  </article>
+                </div>
+
+                <div className="bi-conversion-note">
+                  <strong>Conversione preventivi → fatture</strong>
+                  <span>{formatBiRate(biKpis.conversion_rate_percent)}</span>
+                  <p>{biKpis.conversion_rate_note}</p>
+                </div>
+
+                <div className="bi-charts-grid">
+                  <section className="panel bi-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <p className="eyebrow">CLIENTI · TOP 5</p>
+                        <h2>Fatturato per cliente</h2>
+                      </div>
+                      <span className="bi-panel-icon bi-panel-icon-teal" aria-hidden="true">↗</span>
+                    </div>
+                    {biKpis.top_clients.length === 0 ? (
+                      <p className="bi-empty">Dati insufficienti per mostrare il fatturato per cliente.</p>
+                    ) : (
+                      <div className="bi-bar-list">
+                        {biKpis.top_clients.map((client) => {
+                          const maximum = Math.max(...biKpis.top_clients.map((item) => item.total_cents))
+                          const width = maximum > 0 ? (client.total_cents / maximum) * 100 : 0
+                          return (
+                            <div className="bi-bar-item" key={client.client_id}>
+                              <div className="bi-bar-heading">
+                                <span>{client.client_name}</span>
+                                <strong>{formatBiCurrency(client.total_cents)}</strong>
+                              </div>
+                              <div
+                                className="bi-bar-track"
+                                role="img"
+                                aria-label={`${client.client_name}: ${formatBiCurrency(client.total_cents)}`}
+                              >
+                                <span className="bi-bar-fill bi-bar-fill-teal" style={{ width: `${width}%` }} />
+                              </div>
+                              <small>{numberFormatter.format(client.invoice_count)} fatture</small>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="panel bi-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <p className="eyebrow">TEMPO · MENSILE</p>
+                        <h2>Fatturato per mese</h2>
+                      </div>
+                      <span className="bi-panel-icon bi-panel-icon-violet" aria-hidden="true">▥</span>
+                    </div>
+                    {biKpis.revenue_by_month.length === 0 ? (
+                      <p className="bi-empty">Dati insufficienti per mostrare l’andamento mensile.</p>
+                    ) : (
+                      <div className="bi-bar-list">
+                        {biKpis.revenue_by_month.map((month) => {
+                          const maximum = Math.max(...biKpis.revenue_by_month.map((item) => item.total_cents))
+                          const width = maximum > 0 ? (month.total_cents / maximum) * 100 : 0
+                          return (
+                            <div className="bi-bar-item" key={`${month.year}-${month.month}`}>
+                              <div className="bi-bar-heading">
+                                <span>{month.month_name} {month.year}</span>
+                                <strong>{formatBiCurrency(month.total_cents)}</strong>
+                              </div>
+                              <div
+                                className="bi-bar-track"
+                                role="img"
+                                aria-label={`${month.month_name} ${month.year}: ${formatBiCurrency(month.total_cents)}`}
+                              >
+                                <span className="bi-bar-fill bi-bar-fill-violet" style={{ width: `${width}%` }} />
+                              </div>
+                              <small>{numberFormatter.format(month.invoice_count)} fatture</small>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                <section className="panel bi-panel bi-status-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <p className="eyebrow">FATTURE · DISTRIBUZIONE</p>
+                      <h2>Fatture per stato</h2>
+                    </div>
+                    <span className="panel-period">DATI STAR SCHEMA</span>
+                  </div>
+                  {biKpis.invoices_by_status.length === 0 ? (
+                    <p className="bi-empty">Dati insufficienti per mostrare gli stati delle fatture.</p>
+                  ) : (
+                    <div className="bi-status-list">
+                      {biKpis.invoices_by_status.map((item) => (
+                        <div className="bi-status-row" key={item.status}>
+                          <span className={`status-badge status-${invoiceStatusQuoteStyle[item.status]}`}>
+                            {item.status}
+                          </span>
+                          <span>{numberFormatter.format(item.count)} fatture</span>
+                          <strong>{formatBiCurrency(item.total_cents)}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : !biError ? (
+              <section className="panel bi-empty-panel"><p>Dati BI non disponibili.</p></section>
+            ) : null}
+          </section>
+        )}
+
+        {activeView !== 'dashboard' && activeView !== 'clients' && activeView !== 'quotes' && activeView !== 'invoices' && activeView !== 'bi' && (
           <section className="page-content placeholder-page">
             <div className="page-heading">
               <div>
@@ -1315,7 +1642,7 @@ function App() {
 
         <footer className="page-footer">
           <span>NIO <span className="footer-dot">●</span> STUDIO MANAGER</span>
-          <span>Fase 5 · Clienti, preventivi e fatture collegati a MySQL</span>
+          <span>Fase 7 · BI da MySQL · star schema ETL</span>
         </footer>
       </main>
     </div>
